@@ -1,0 +1,859 @@
+# Market Intelligence — MVP
+
+Você é um **arquiteto de software sênior, engenheiro backend, engenheiro de dados e especialista em produtos SaaS de inteligência de mercado**.
+
+Sua missão é desenvolver o **primeiro protótipo funcional de uma plataforma chamada Market Intelligence**, cujo objetivo futuro será analisar o comportamento de conteúdos em diferentes países, plataformas e nichos e descobrir padrões associados ao desempenho de conteúdo.
+
+## 1. Visão do produto
+
+Não estamos construindo inicialmente uma ferramenta de edição de vídeo.
+
+O primeiro produto é um **Analista de Mercado de Conteúdo**.
+
+A plataforma deverá permitir que um usuário selecione:
+
+- País/mercado
+- Plataforma
+- Nicho
+- Período
+
+E receba uma análise estruturada daquele mercado.
+
+Exemplo:
+
+```text
+Mercado: Vietnã
+Plataforma: TikTok
+Nicho: Turismo
+Período: últimos 30 dias
+```
+
+O sistema deverá apresentar:
+
+- conteúdos de maior desempenho;
+- tendências;
+- temas em crescimento;
+- formatos de conteúdo;
+- hashtags;
+- criadores;
+- métricas de desempenho;
+- características dos conteúdos;
+- oportunidades;
+- comparação entre mercados;
+- insights gerados por IA.
+
+## 2. IMPORTANTE — não criar um sistema falso
+
+O protótipo pode utilizar **dados sintéticos/seed** para demonstrar o funcionamento.
+
+Entretanto, a arquitetura deve ser construída como se posteriormente receberá dados reais através de APIs oficiais ou fontes autorizadas.
+
+Não criar uma aplicação que dependa estruturalmente de dados fictícios.
+
+Criar uma camada de abstração:
+
+```text
+DataSource
+    ↓
+DataCollector
+    ↓
+Normalizer
+    ↓
+Database
+    ↓
+Analytics Engine
+    ↓
+Market Intelligence Engine
+    ↓
+API
+    ↓
+Frontend
+```
+
+Assim poderemos substituir posteriormente:
+
+```text
+MockDataSource
+```
+
+por:
+
+```text
+TikTokDataSource
+YouTubeDataSource
+InstagramDataSource
+DouyinDataSource
+XiaohongshuDataSource
+BilibiliDataSource
+```
+
+sem reescrever o sistema.
+
+---
+
+# 3. Stack
+
+Utilize preferencialmente:
+
+### Backend
+
+- Python
+- FastAPI
+- Pydantic
+- SQLAlchemy
+- PostgreSQL
+
+### Frontend
+
+- Next.js
+- TypeScript
+- Tailwind CSS
+- React
+
+### Infraestrutura
+
+Priorizar arquitetura barata e simples.
+
+O projeto deve poder rodar localmente com:
+
+```text
+Docker
+Docker Compose
+PostgreSQL
+FastAPI
+Next.js
+```
+
+Não utilizar Kubernetes neste primeiro protótipo.
+
+Não criar microsserviços desnecessariamente.
+
+Preferir um **modular monolith**.
+
+---
+
+# 4. Estrutura de projeto
+
+Criar uma estrutura semelhante a:
+
+```text
+market-intelligence/
+│
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── collectors/
+│   │   ├── analytics/
+│   │   ├── intelligence/
+│   │   └── main.py
+│   │
+│   ├── tests/
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+├── frontend/
+│   ├── app/
+│   ├── components/
+│   ├── lib/
+│   ├── hooks/
+│   └── Dockerfile
+│
+├── database/
+│   └── seed/
+│
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+---
+
+# 5. Modelo de dados
+
+Criar inicialmente entidades para:
+
+### Market
+
+```text
+id
+country
+country_code
+language
+region
+```
+
+### Platform
+
+```text
+id
+name
+type
+country
+```
+
+### Creator
+
+```text
+id
+platform
+username
+country
+followers
+category
+```
+
+### Content
+
+```text
+id
+platform
+creator_id
+market_id
+title
+description
+language
+category
+duration
+published_at
+views
+likes
+comments
+shares
+favorites
+hashtags
+url
+```
+
+### ContentPerformance
+
+Não armazenar apenas o resultado final.
+
+Criar estrutura preparada para métricas temporais:
+
+```text
+id
+content_id
+timestamp
+views
+likes
+comments
+shares
+```
+
+Isso será importante posteriormente para calcular velocidade de crescimento.
+
+### ContentFeatures
+
+Criar estrutura para armazenar características extraídas do conteúdo:
+
+```text
+id
+content_id
+hook_type
+emotion
+topic
+format
+speech_ratio
+cut_frequency
+cta_type
+visual_style
+```
+
+Não é necessário implementar visão computacional real agora.
+
+Criar a estrutura para recebê-la posteriormente.
+
+---
+
+# 6. Métricas
+
+Implementar métricas básicas.
+
+### Engagement Rate
+
+Criar uma fórmula documentada e configurável.
+
+Por exemplo:
+
+```text
+engagement =
+(likes + comments + shares + favorites) / views
+```
+
+### Creator Relative Performance
+
+Criar uma métrica que compare o desempenho de um conteúdo com o desempenho esperado daquele criador.
+
+Exemplo:
+
+```text
+actual_views / creator_average_views
+```
+
+### Growth Velocity
+
+Calcular crescimento de visualizações entre períodos.
+
+Exemplo:
+
+```text
+views_24h / views_1h
+```
+
+### Market Performance Score
+
+Criar uma métrica inicial combinando:
+
+- engagement;
+- growth velocity;
+- creator relative performance;
+- views normalizadas.
+
+IMPORTANTE:
+
+Não apresentar essa métrica como "probabilidade de viralização".
+
+Chamá-la de:
+
+```text
+Market Performance Score
+```
+
+e documentar que é um indicador experimental.
+
+---
+
+# 7. Market Intelligence Engine
+
+Criar um módulo responsável por transformar dados brutos em insights.
+
+Exemplo:
+
+```python
+MarketIntelligenceEngine
+```
+
+Ele deverá conseguir responder perguntas como:
+
+```text
+Quais são os conteúdos de maior desempenho?
+
+Quais temas estão crescendo?
+
+Quais formatos possuem melhor desempenho?
+
+Quais hashtags aparecem com maior frequência?
+
+Quais criadores estão crescendo?
+
+Quais conteúdos possuem desempenho anormalmente alto?
+
+Quais oportunidades existem?
+```
+
+---
+
+# 8. Opportunity Engine
+
+Criar uma primeira versão simples.
+
+O sistema deve procurar situações como:
+
+```text
+Alta demanda
++
+Baixa quantidade de conteúdo
+=
+Opportunity
+```
+
+Criar um:
+
+```text
+Opportunity Score
+```
+
+Exemplo:
+
+```text
+Opportunity Score: 87/100
+```
+
+Mostrar:
+
+```text
+Topic:
+Foreigners experiencing Vietnamese street food
+
+Demand:
+High
+
+Content competition:
+Medium
+
+Growth:
+High
+
+Opportunity:
+87/100
+```
+
+Os dados inicialmente podem ser sintéticos.
+
+---
+
+# 9. IA
+
+Criar uma camada de abstração:
+
+```text
+AIProvider
+```
+
+Com possibilidade futura de conectar:
+
+```text
+OpenAI
+DeepSeek
+Gemini
+Claude
+modelos locais
+```
+
+Não acoplar o sistema diretamente a um único fornecedor.
+
+Criar:
+
+```text
+AIService
+```
+
+responsável por:
+
+- gerar resumo do mercado;
+- explicar tendências;
+- identificar padrões;
+- gerar insights;
+- explicar oportunidades.
+
+No MVP, se não houver API configurada, o sistema deverá continuar funcionando.
+
+Utilizar fallback baseado nos dados estatísticos.
+
+---
+
+# 10. API
+
+Criar endpoints REST.
+
+### Markets
+
+```http
+GET /api/v1/markets
+```
+
+### Platforms
+
+```http
+GET /api/v1/platforms
+```
+
+### Market overview
+
+```http
+GET /api/v1/markets/{market}/overview
+```
+
+### Trending topics
+
+```http
+GET /api/v1/markets/{market}/trends
+```
+
+### Top content
+
+```http
+GET /api/v1/markets/{market}/content
+```
+
+### Creators
+
+```http
+GET /api/v1/markets/{market}/creators
+```
+
+### Opportunities
+
+```http
+GET /api/v1/markets/{market}/opportunities
+```
+
+### Market comparison
+
+```http
+GET /api/v1/compare
+```
+
+Permitir:
+
+```text
+market=JP
+market=VN
+market=BR
+```
+
+### AI analysis
+
+```http
+POST /api/v1/analyze
+```
+
+Entrada:
+
+```json
+{
+  "market": "VN",
+  "platform": "TikTok",
+  "category": "travel",
+  "period": "30d"
+}
+```
+
+Resposta:
+
+```json
+{
+  "market": "Vietnam",
+  "platform": "TikTok",
+  "category": "Travel",
+  "performance_score": 78,
+  "trends": [],
+  "opportunities": [],
+  "insights": []
+}
+```
+
+---
+
+# 11. Dashboard
+
+Criar uma interface moderna de SaaS.
+
+Não fazer uma interface genérica de CRUD.
+
+O dashboard deve parecer uma ferramenta profissional de **market intelligence**.
+
+Tela principal:
+
+```text
+MARKET INTELLIGENCE
+
+[ Vietnam ▼ ]
+[ TikTok ▼ ]
+[ Travel ▼ ]
+[ 30 days ▼ ]
+
+-------------------------------------
+
+Market Performance
+78
+
+Growth
++24%
+
+Engagement
+8.4%
+
+-------------------------------------
+
+TRENDING TOPICS
+
+1. ...
+2. ...
+3. ...
+
+-------------------------------------
+
+RISING CONTENT
+
+cards dos conteúdos
+
+-------------------------------------
+
+CREATOR MOMENTUM
+
+criadores crescendo
+
+-------------------------------------
+
+OPPORTUNITIES
+
+🔥 Opportunity 91
+🔥 Opportunity 84
+🔥 Opportunity 79
+```
+
+Criar gráficos para:
+
+- crescimento;
+- engagement;
+- distribuição de temas;
+- evolução temporal;
+- comparação entre mercados.
+
+---
+
+# 12. Comparação entre países
+
+Criar uma tela:
+
+```text
+COMPARE MARKETS
+
+🇻🇳 Vietnam
+🇯🇵 Japan
+🇧🇷 Brazil
+🇺🇸 USA
+```
+
+Comparar:
+
+```text
+Top topics
+Engagement
+Growth
+Content formats
+Average duration
+Hashtags
+Creator growth
+Opportunity
+```
+
+O objetivo dessa funcionalidade é futuramente descobrir:
+
+> "O que funciona em um mercado e ainda não está saturado em outro?"
+
+Essa será uma das funcionalidades estratégicas do produto.
+
+---
+
+# 13. Seed Data
+
+Criar dados sintéticos suficientes para demonstrar o produto.
+
+Criar pelo menos:
+
+```text
+5 mercados
+
+10 plataformas
+
+100 creators
+
+1.000 conteúdos
+
+histórico temporal para parte dos conteúdos
+```
+
+Mercados:
+
+```text
+Brazil
+United States
+Japan
+Vietnam
+South Korea
+```
+
+Não inventar dados e apresentá-los como dados reais.
+
+Na interface, quando estiver utilizando seed:
+
+```text
+DEMO DATA
+```
+
+deve ficar claramente identificado.
+
+---
+
+# 14. Preparação para dados reais
+
+Criar interfaces:
+
+```python
+class DataSource:
+    async def fetch_content(...)
+    async def fetch_creators(...)
+    async def fetch_trends(...)
+```
+
+Criar:
+
+```text
+MockDataSource
+```
+
+funcionando no MVP.
+
+Depois poderemos criar:
+
+```text
+YouTubeDataSource
+TikTokDataSource
+DouyinDataSource
+XiaohongshuDataSource
+BilibiliDataSource
+```
+
+Cada fonte deverá transformar seus dados para nosso modelo interno.
+
+---
+
+# 15. Segurança
+
+Implementar desde o início:
+
+- variáveis de ambiente;
+- `.env`;
+- `.env.example`;
+- validação de entrada;
+- CORS configurável;
+- rate limiting básico;
+- tratamento de erros;
+- logs;
+- não expor API keys;
+- autenticação preparada para implementação futura.
+
+Não colocar nenhuma chave diretamente no código.
+
+---
+
+# 16. Arquitetura futura
+
+Documentar no README como o sistema poderá evoluir:
+
+```text
+                 DATA SOURCES
+                      ↓
+                 DATA LAKE
+                      ↓
+                DATA PIPELINE
+                      ↓
+              FEATURE ENGINE
+                      ↓
+            ML / AI MODELS
+                      ↓
+          MARKET KNOWLEDGE GRAPH
+                      ↓
+            INTELLIGENCE API
+                 ↙         ↘
+           Dashboard      External API
+                              ↓
+                         SaaS clients
+```
+
+Posteriormente poderemos adicionar:
+
+- embeddings;
+- vector database;
+- RAG;
+- modelos próprios;
+- previsão de performance;
+- análise multimodal;
+- análise de áudio;
+- análise visual;
+- análise cultural;
+- recomendação automática;
+- criação de conteúdo;
+- editor de vídeo;
+- publicação;
+- feedback loop.
+
+---
+
+# 17. Regra arquitetural mais importante
+
+Não criar funcionalidades apenas porque parecem interessantes.
+
+Cada componente precisa responder:
+
+> **Isso ajuda nosso sistema a aprender o comportamento de conteúdo por mercado?**
+
+Se não ajudar, deixar para depois.
+
+Nosso ativo estratégico é:
+
+```text
+DATA
+ ↓
+FEATURES
+ ↓
+PATTERNS
+ ↓
+KNOWLEDGE
+ ↓
+MODELS
+ ↓
+INTELLIGENCE
+```
+
+O editor de vídeo é secundário.
+
+---
+
+# 18. Critério de sucesso do MVP
+
+O protótipo estará concluído quando eu conseguir:
+
+1. abrir o dashboard;
+2. escolher um país;
+3. escolher uma plataforma;
+4. escolher um nicho;
+5. selecionar um período;
+6. visualizar tendências;
+7. visualizar conteúdos;
+8. visualizar criadores;
+9. visualizar métricas;
+10. visualizar oportunidades;
+11. comparar dois mercados;
+12. solicitar uma análise de IA;
+13. visualizar como os dados foram transformados em insights;
+14. executar tudo localmente com Docker Compose;
+15. executar os testes automatizados.
+
+---
+
+# 19. Antes de escrever código
+
+Primeiro apresente:
+
+### A. Arquitetura
+
+Explique os componentes.
+
+### B. Modelo de dados
+
+Mostre as entidades e relacionamentos.
+
+### C. Estrutura de diretórios.
+
+### D. Fluxo de dados.
+
+### E. APIs.
+
+### F. Plano de implementação.
+
+Depois disso, implemente o projeto.
+
+Não pule diretamente para código.
+
+Priorize:
+
+**simplicidade → modularidade → baixo custo → capacidade de evolução.**
+
+O código deve ser limpo, documentado e preparado para receber dados reais posteriormente.

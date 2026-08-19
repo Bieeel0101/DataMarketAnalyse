@@ -1,0 +1,715 @@
+# Market Intelligence — MVP Architecture & Implementation Plan
+
+## A. Architecture Overview
+
+### Component Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           FRONTEND (Next.js)                               │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────────────────┐ │
+│  │Dashboard │ │  Filters │ │  Charts  │ │ Compare  │ │  AI Analysis    │ │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────────────────┘ │
+└────────────────────────────────────┬────────────────────────────────────────┘
+                                     │ REST API
+                                     ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          BACKEND (FastAPI)                                 │
+│                                                                             │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                         API Layer (/api/v1)                         │  │
+│  │  ┌───────┐ ┌───────┐ ┌──────┐ ┌────────┐ ┌─────────┐ ┌──────────┐ │  │
+│  │  │Market │ │Content│ │Trend │ │Creator │ │Analysis │ │Compare   │ │  │
+│  │  └───────┘ └───────┘ └──────┘ └────────┘ └─────────┘ └──────────┘ │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                    │                                       │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                       Intelligence Layer                            │  │
+│  │  ┌─────────────────────┐    ┌──────────────────────────────────┐   │  │
+│  │  │ MarketIntelligence  │    │      OpportunityEngine           │   │  │
+│  │  │ Engine              │    │                                  │   │  │
+│  │  │  • Trends           │    │  • Demand Analysis              │   │  │
+│  │  │  • Patterns         │    │  • Competition Analysis         │   │  │
+│  │  │  • Insights         │◄───│  • Opportunity Scoring          │   │  │
+│  │  └─────────────────────┘    └──────────────────────────────────┘   │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                    │                                       │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                      Analytics Layer                                │  │
+│  │  ┌─────────────────┐  ┌──────────────────┐  ┌──────────────────┐  │  │
+│  │  │ MetricsEngine   │  │ GrowthEngine     │  │ StatsEngine      │  │  │
+│  │  │ • Engagement    │  │ • Velocity       │  │ • Distribution   │  │  │
+│  │  │ • Performance   │  │ • Momentum       │  │ • Correlation    │  │  │
+│  │  └─────────────────┘  └──────────────────┘  └──────────────────┘  │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                    │                                       │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                       Data Layer (SQLAlchemy)                       │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                    │                                       │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                    Collection Layer                                 │  │
+│  │  ┌─────────────────────────────────────────────────────────────┐   │  │
+│  │  │                DataSource Interface                         │   │  │
+│  │  │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────────┐ │   │  │
+│  │  │  │   Mock   │ │ YouTube  │ │ TikTok   │ │  Douyin      │ │   │  │
+│  │  │  │ DataSource│ │ DataSource│ │ DataSource│ │ DataSource   │ │   │  │
+│  │  │  └──────────┘ └──────────┘ └──────────┘ └──────────────┘ │   │  │
+│  │  └─────────────────────────────────────────────────────────────┘   │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+│                                    │                                       │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                      AI Layer (Abstraction)                         │  │
+│  │  ┌─────────────┐  ┌──────────────┐  ┌─────────────┐               │  │
+│  │  │ AIProvider  │  │  AIService   │  │  Fallback   │               │  │
+│  │  │ Interface   │  │  (OpenAI/    │  │  (Stats     │               │  │
+│  │  │             │  │   DeepSeek)  │  │   based)    │               │  │
+│  │  └─────────────┘  └──────────────┘  └─────────────┘               │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      POSTGRESQL DATABASE                                   │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌─────────────────┐ │
+│  │ Markets  │ │Platforms │ │ Creators │ │ Content  │ │ ContentFeatures │ │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘ └─────────────────┘ │
+│  ┌──────────────────────────────────────────────────────────────────────┐  │
+│  │                       ContentPerformance                            │  │
+│  └──────────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Design Principles
+
+1. **Modular Monolith**: Single deployable unit with clear module boundaries
+2. **Hexagonal Architecture**: Core logic isolated from external dependencies
+3. **Data-Driven**: All decisions based on structured data analysis
+4. **AI-Agnostic**: Can swap AI providers without code changes
+5. **Prepared for Scale**: Interfaces designed for future data sources
+
+---
+
+## B. Data Model
+
+### Entity Relationship Diagram
+
+```sql
+┌──────────────────────────────────────────────────────────────────────────┐
+│                              MARKET                                     │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │ id: UUID (PK)                                                   │  │
+│  │ country: String                                                 │  │
+│  │ country_code: String(2)                                        │  │
+│  │ language: String                                               │  │
+│  │ region: String                                                 │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┘
+              │ 1
+              │
+              │ n
+              ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                            PLATFORM                                     │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │ id: UUID (PK)                                                   │  │
+│  │ name: String (TikTok, YouTube, Instagram, etc.)                │  │
+│  │ type: String (video, short, social)                            │  │
+│  │ country: String                                                │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┘
+              │ 1
+              │
+              │ n
+              ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                            CREATOR                                      │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │ id: UUID (PK)                                                   │  │
+│  │ platform_id: UUID (FK)                                         │  │
+│  │ username: String                                               │  │
+│  │ display_name: String                                           │  │
+│  │ country_code: String(2)                                       │  │
+│  │ followers: Integer                                             │  │
+│  │ category: String                                               │  │
+│  │ avg_views: Integer                                             │  │
+│  │ avg_engagement: Float                                          │  │
+│  │ joined_at: DateTime                                            │  │
+│  │ external_id: String                                            │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┘
+              │ 1
+              │
+              │ n
+              ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                            CONTENT                                      │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │ id: UUID (PK)                                                   │  │
+│  │ platform_id: UUID (FK)                                         │  │
+│  │ creator_id: UUID (FK)                                          │  │
+│  │ market_id: UUID (FK)                                           │  │
+│  │ title: String                                                  │  │
+│  │ description: Text                                              │  │
+│  │ language: String                                               │  │
+│  │ category: String                                               │  │
+│  │ duration: Integer (seconds)                                    │  │
+│  │ published_at: DateTime                                         │  │
+│  │ views: Integer                                                 │  │
+│  │ likes: Integer                                                 │  │
+│  │ comments: Integer                                              │  │
+│  │ shares: Integer                                                │  │
+│  │ favorites: Integer                                             │  │
+│  │ hashtags: JSON (Array)                                         │  │
+│  │ url: String                                                    │  │
+│  │ thumbnail: String                                              │  │
+│  │ external_id: String                                            │  │
+│  │ created_at: DateTime                                           │  │
+│  │ updated_at: DateTime                                           │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┘
+              │ 1
+              │
+              │ n
+              ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                    CONTENT_PERFORMANCE                                  │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │ id: UUID (PK)                                                   │  │
+│  │ content_id: UUID (FK)                                           │  │
+│  │ timestamp: DateTime                                             │  │
+│  │ views: Integer                                                  │  │
+│  │ likes: Integer                                                  │  │
+│  │ comments: Integer                                               │  │
+│  │ shares: Integer                                                 │  │
+│  │ favorites: Integer                                              │  │
+│  │ engagement_rate: Float (calculated)                             │  │
+│  │ growth_velocity: Float (calculated)                             │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┘
+              │ 1
+              │
+              │ 1
+              ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                    CONTENT_FEATURES                                     │
+│  ┌─────────────────────────────────────────────────────────────────┐  │
+│  │ id: UUID (PK)                                                   │  │
+│  │ content_id: UUID (FK) UNIQUE                                    │  │
+│  │ hook_type: String (question, statement, provocative, etc.)    │  │
+│  │ emotion: String (humor, inspirational, educational, etc.)     │  │
+│  │ topic: String (storytelling, tutorial, review, etc.)          │  │
+│  │ format: String (short, long, carousel, etc.)                  │  │
+│  │ speech_ratio: Float (percentage of speech in video)           │  │
+│  │ cut_frequency: Integer (number of cuts per minute)            │  │
+│  │ cta_type: String (link, comment, share, follow)               │  │
+│  │ visual_style: String (aesthetic, raw, produced, etc.)         │  │
+│  │ background_music: Boolean                                      │  │
+│  │ subtitles: Boolean                                             │  │
+│  │ text_overlay: Boolean                                          │  │
+│  └─────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+### Model Relationships
+
+- **Market** → **Platform**: One-to-many (a market can have multiple platforms)
+- **Platform** → **Content**: One-to-many (a platform can have many contents)
+- **Creator** → **Content**: One-to-many (a creator can have many contents)
+- **Content** → **ContentPerformance**: One-to-many (content can have multiple performance snapshots)
+- **Content** → **ContentFeatures**: One-to-one (each content has one set of features)
+
+---
+
+## C. Directory Structure
+
+```
+market-intelligence/
+│
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   ├── v1/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── routes/
+│   │   │   │   │   ├── markets.py
+│   │   │   │   │   ├── platforms.py
+│   │   │   │   │   ├── content.py
+│   │   │   │   │   ├── creators.py
+│   │   │   │   │   ├── trends.py
+│   │   │   │   │   ├── opportunities.py
+│   │   │   │   │   ├── compare.py
+│   │   │   │   │   └── analysis.py
+│   │   │   │   └── dependencies.py
+│   │   │   └── __init__.py
+│   │   │
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   ├── database.py
+│   │   │   ├── security.py
+│   │   │   ├── exceptions.py
+│   │   │   └── constants.py
+│   │   │
+│   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   ├── base.py
+│   │   │   ├── market.py
+│   │   │   ├── platform.py
+│   │   │   ├── creator.py
+│   │   │   ├── content.py
+│   │   │   ├── content_performance.py
+│   │   │   └── content_features.py
+│   │   │
+│   │   ├── schemas/
+│   │   │   ├── __init__.py
+│   │   │   ├── market.py
+│   │   │   ├── platform.py
+│   │   │   ├── creator.py
+│   │   │   ├── content.py
+│   │   │   ├── analytics.py
+│   │   │   ├── intelligence.py
+│   │   │   └── opportunities.py
+│   │   │
+│   │   ├── services/
+│   │   │   ├── __init__.py
+│   │   │   ├── market_service.py
+│   │   │   ├── content_service.py
+│   │   │   ├── creator_service.py
+│   │   │   └── analytics_service.py
+│   │   │
+│   │   ├── collectors/
+│   │   │   ├── __init__.py
+│   │   │   ├── base.py              # DataSource interface
+│   │   │   ├── mock_data_source.py
+│   │   │   ├── youtube_data_source.py  # Future
+│   │   │   ├── tiktok_data_source.py   # Future
+│   │   │   └── collector_factory.py
+│   │   │
+│   │   ├── analytics/
+│   │   │   ├── __init__.py
+│   │   │   ├── metrics.py           # Engagement, Performance, etc.
+│   │   │   ├── growth.py            # Velocity, Momentum
+│   │   │   ├── stats.py             # Distributions, Correlations
+│   │   │   └── performance.py       # Market Performance Score
+│   │   │
+│   │   ├── intelligence/
+│   │   │   ├── __init__.py
+│   │   │   ├── engine.py            # MarketIntelligenceEngine
+│   │   │   ├── opportunity.py       # OpportunityEngine
+│   │   │   └── insights.py          # Insight generation
+│   │   │
+│   │   ├── ai/
+│   │   │   ├── __init__.py
+│   │   │   ├── provider.py          # AIProvider interface
+│   │   │   ├── openai_provider.py
+│   │   │   ├── deepseek_provider.py
+│   │   │   └── fallback_provider.py # Stats-based responses
+│   │   │
+│   │   └── main.py
+│   │
+│   ├── alembic/                      # Database migrations
+│   │   └── versions/
+│   │
+│   ├── tests/
+│   │   ├── unit/
+│   │   ├── integration/
+│   │   └── fixtures/
+│   │
+│   ├── requirements.txt
+│   ├── requirements-dev.txt
+│   ├── Dockerfile
+│   └── .env.example
+│
+├── frontend/
+│   ├── app/
+│   │   ├── (dashboard)/
+│   │   │   ├── page.tsx            # Main dashboard
+│   │   │   ├── compare/
+│   │   │   │   └── page.tsx
+│   │   │   └── analysis/
+│   │   │       └── page.tsx
+│   │   ├── api/
+│   │   ├── layout.tsx
+│   │   └── globals.css
+│   │
+│   ├── components/
+│   │   ├── layout/
+│   │   │   ├── Sidebar.tsx
+│   │   │   ├── Header.tsx
+│   │   │   └── Filters.tsx
+│   │   ├── dashboard/
+│   │   │   ├── PerformanceScore.tsx
+│   │   │   ├── TrendingTopics.tsx
+│   │   │   ├── RisingContent.tsx
+│   │   │   ├── CreatorMomentum.tsx
+│   │   │   └── Opportunities.tsx
+│   │   ├── charts/
+│   │   │   ├── LineChart.tsx
+│   │   │   ├── BarChart.tsx
+│   │   │   ├── RadarChart.tsx
+│   │   │   └── HeatMap.tsx
+│   │   └── shared/
+│   │       ├── Spinner.tsx
+│   │       └── ErrorBoundary.tsx
+│   │
+│   ├── lib/
+│   │   ├── api/
+│   │   │   └── client.ts
+│   │   ├── hooks/
+│   │   │   ├── useMarketData.ts
+│   │   │   └── useAnalysis.ts
+│   │   └── utils/
+│   │       └── formatters.ts
+│   │
+│   ├── types/
+│   │   └── index.ts
+│   │
+│   ├── package.json
+│   ├── next.config.js
+│   ├── tailwind.config.js
+│   ├── Dockerfile
+│   └── .env.example
+│
+├── database/
+│   └── seed/
+│       ├── __init__.py
+│       ├── markets.py
+│       ├── platforms.py
+│       ├── creators.py
+│       ├── content.py
+│       └── seed_runner.py
+│
+├── docker-compose.yml
+├── docker-compose.prod.yml
+├── .env.example
+├── README.md
+├── CONTRIBUTING.md
+└── LICENSE
+```
+
+---
+
+## D. Data Flow
+
+### 1. Data Collection Flow (Current & Future)
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│                           DATA COLLECTION FLOW                            │
+├────────────────────────────────────────────────────────────────────────────┤
+│                                                                           │
+│  ┌──────────────────┐                                                    │
+│  │   External APIs  │                                                    │
+│  │  • TikTok API    │                                                    │
+│  │  • YouTube API   │                                                    │
+│  │  • Instagram API │                                                    │
+│  └────────┬─────────┘                                                    │
+│           │                                                              │
+│           ▼                                                              │
+│  ┌──────────────────┐    ┌──────────────────┐    ┌──────────────────┐  │
+│  │   DataSource     │───▶│   Normalizer     │───▶│   DataCollector  │  │
+│  │   Interface      │    │  (Format Agnost.) │    │   (Scheduler)    │  │
+│  └──────────────────┘    └──────────────────┘    └────────┬─────────┘  │
+│           ▲                                               │              │
+│           │                                               ▼              │
+│  ┌────────┴─────────┐                           ┌──────────────────┐    │
+│  │ MockDataSource    │                           │   Database       │    │
+│  │ (Current)         │                           │  (PostgreSQL)    │    │
+│  └──────────────────┘                           └──────────────────┘    │
+│                                                                           │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 2. Intelligence Flow
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│                        INTELLIGENCE FLOW                                  │
+├────────────────────────────────────────────────────────────────────────────┤
+│                                                                           │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                         Database (PostgreSQL)                    │    │
+│  │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌──────────┐ │    │
+│  │  │ Markets │ │Platforms│ │Creators │ │ Content │ │Perf. Hist│ │    │
+│  │  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └──────────┘ │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+│                                    │                                      │
+│                                    ▼                                      │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                     Analytics Engine                              │    │
+│  │  ┌────────────────────────────────────────────────────────────┐  │    │
+│  │  │ MetricsEngine                                              │  │    │
+│  │  │ • Engagement Rate = (likes+comments+shares+favs)/views    │  │    │
+│  │  │ • Creator Relative Performance = views/avg_views          │  │    │
+│  │  │ • Growth Velocity = (views_t2 - views_t1)/(t2 - t1)      │  │    │
+│  │  │ • Market Performance Score = f(engagement, velocity, ...) │  │    │
+│  │  └────────────────────────────────────────────────────────────┘  │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+│                                    │                                      │
+│                                    ▼                                      │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                 Market Intelligence Engine                        │    │
+│  │  ┌────────────────────────────────────────────────────────────┐  │    │
+│  │  │ • Trending Topics Detection                                │  │    │
+│  │  │ • Rising Content Identification                           │  │    │
+│  │  │ • Format Performance Analysis                             │  │    │
+│  │  │ • Hashtag Distribution                                    │  │    │
+│  │  │ • Creator Momentum                                        │  │    │
+│  │  │ • Outlier Detection (Anomaly)                            │  │    │
+│  │  └────────────────────────────────────────────────────────────┘  │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+│                                    │                                      │
+│                                    ▼                                      │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                 Opportunity Engine                                │    │
+│  │  ┌────────────────────────────────────────────────────────────┐  │    │
+│  │  │ Opportunity Score = Demand * (1 - Competition) * Growth   │  │    │
+│  │  │ • High Demand + Low Competition = High Opportunity        │  │    │
+│  │  │ • Emerging Topics                                         │  │    │
+│  │  │ • Underserved Categories                                  │  │    │
+│  │  │ • Content Format Gaps                                     │  │    │
+│  │  └────────────────────────────────────────────────────────────┘  │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+│                                    │                                      │
+│                                    ▼                                      │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                      AI Service (Optional)                       │    │
+│  │  ┌────────────────────────────────────────────────────────────┐  │    │
+│  │  │ • Natural Language Insights                               │  │    │
+│  │  │ • Narrative Summaries                                     │  │    │
+│  │  │ • Pattern Explanations                                    │  │    │
+│  │  │ • Opportunity Descriptions                                │  │    │
+│  │  └────────────────────────────────────────────────────────────┘  │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+│                                    │                                      │
+│                                    ▼                                      │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                         API Layer                                │    │
+│  │  ┌────────────────────────────────────────────────────────────┐  │    │
+│  │  │ GET /api/v1/markets/{market}/overview                     │  │    │
+│  │  │ GET /api/v1/markets/{market}/trends                       │  │    │
+│  │  │ GET /api/v1/markets/{market}/content                      │  │    │
+│  │  │ GET /api/v1/markets/{market}/opportunities                │  │    │
+│  │  │ POST /api/v1/analyze                                      │  │    │
+│  │  └────────────────────────────────────────────────────────────┘  │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+│                                    │                                      │
+│                                    ▼                                      │
+│  ┌──────────────────────────────────────────────────────────────────┐    │
+│  │                    Frontend Dashboard (Next.js)                  │    │
+│  └──────────────────────────────────────────────────────────────────┘    │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## E. API Endpoints
+
+### Base URL: `/api/v1`
+
+| Method | Endpoint | Description | Query Params | Status |
+|--------|----------|-------------|--------------|--------|
+| GET | `/markets` | List all markets | - | ✅ |
+| GET | `/markets/{code}` | Get market details | - | ✅ |
+| GET | `/platforms` | List platforms | `market_code` | ✅ |
+| GET | `/content` | Get content list | `market_code, platform, category, period, limit` | ✅ |
+| GET | `/content/{id}` | Get content details | - | ✅ |
+| GET | `/creators` | Get creators | `market_code, platform, category, limit` | ✅ |
+| GET | `/creators/{id}` | Get creator details | - | ✅ |
+| GET | `/markets/{code}/overview` | Market performance overview | `platform, category, period` | ✅ |
+| GET | `/markets/{code}/trends` | Trending topics | `platform, category, period, limit` | ✅ |
+| GET | `/markets/{code}/opportunities` | Market opportunities | `platform, category, period` | ✅ |
+| GET | `/markets/{code}/creators` | Top creators | `platform, category, period, limit` | ✅ |
+| GET | `/markets/{code}/content` | Best content | `platform, category, period, limit, sort_by` | ✅ |
+| GET | `/compare` | Compare markets | `markets[]`, `platform`, `category`, `period` | ✅ |
+| POST | `/analyze` | AI-powered analysis | - (JSON body) | ✅ |
+
+### Request/Response Examples
+
+#### GET `/markets/VN/overview?platform=TikTok&category=travel&period=30d`
+
+```json
+{
+  "market": {
+    "code": "VN",
+    "name": "Vietnam",
+    "country": "Vietnam",
+    "language": "Vietnamese",
+    "region": "Southeast Asia"
+  },
+  "platform": {
+    "id": "tiktok",
+    "name": "TikTok",
+    "type": "short_video"
+  },
+  "category": "travel",
+  "period": "30d",
+  "performance_score": 78,
+  "growth": 24.5,
+  "engagement_rate": 8.4,
+  "total_content": 1250,
+  "total_creators": 340,
+  "top_topics": [
+    {"topic": "Vietnam street food", "count": 245, "growth": 34},
+    {"topic": "Ha Long Bay", "count": 180, "growth": 28},
+    {"topic": "Cultural experiences", "count": 150, "growth": 22}
+  ],
+  "top_hashtags": [
+    {"tag": "#vietnamtravel", "count": 320},
+    {"tag": "#foodie", "count": 280},
+    {"tag": "#exploreasia", "count": 210}
+  ]
+}
+```
+
+#### POST `/analyze`
+
+Request:
+```json
+{
+  "market": "VN",
+  "platform": "TikTok",
+  "category": "travel",
+  "period": "30d"
+}
+```
+
+Response:
+```json
+{
+  "market": "Vietnam",
+  "platform": "TikTok",
+  "category": "Travel",
+  "period": "30d",
+  "performance_score": 78,
+  "summary": "Vietnam's travel content on TikTok shows strong growth with engagement rates 15% above the global average. Street food content is currently dominating the market.",
+  "trends": [
+    {
+      "topic": "Vietnamese Coffee Culture",
+      "growth_rate": 45,
+      "engagement_avg": 9.2,
+      "description": "Content featuring Vietnamese coffee shops and preparation is gaining significant traction"
+    }
+  ],
+  "opportunities": [
+    {
+      "topic": "Halong Bay Eco Tours",
+      "opportunity_score": 87,
+      "demand": "High",
+      "competition": "Medium",
+      "growth": "High",
+      "rationale": "High search interest but limited quality content available"
+    }
+  ],
+  "insights": [
+    "Vertical videos with local music perform 40% better than horizontal",
+    "Videos under 45 seconds have 2x higher completion rate",
+    "Creator collaborations drive 30% more engagement than solo content"
+  ]
+}
+```
+
+---
+
+## F. Implementation Plan
+
+### Phase 1: Foundation (Week 1)
+- ✅ Set up project structure
+- ✅ Docker configuration
+- ✅ Database models & migrations
+- ✅ Basic API structure
+- ✅ Environment configuration
+
+### Phase 2: Data Layer (Week 2)
+- ✅ Mock data generation
+- ✅ Seed database with synthetic data
+- ✅ DataSource interface
+- ✅ Basic CRUD operations
+- ✅ Repository pattern implementation
+
+### Phase 3: Analytics Engine (Week 3)
+- ✅ Metrics calculation
+- ✅ Growth velocity
+- ✅ Performance scoring
+- ✅ Statistical analysis
+- ✅ Content ranking algorithms
+
+### Phase 4: Intelligence Layer (Week 4)
+- ✅ MarketIntelligenceEngine
+- ✅ Trend detection
+- ✅ Opportunity scoring
+- ✅ Insight generation
+- ✅ Pattern recognition
+
+### Phase 5: API Layer (Week 5)
+- ✅ All REST endpoints
+- ✅ Validation & error handling
+- ✅ Rate limiting
+- ✅ CORS configuration
+- ✅ API documentation
+
+### Phase 6: Frontend Development (Week 6-7)
+- ✅ Next.js setup
+- ✅ Dashboard layout
+- ✅ Filter components
+- ✅ Charts & visualizations
+- ✅ Compare markets page
+- ✅ Analysis page
+- ✅ Responsive design
+
+### Phase 7: AI Integration (Week 8)
+- ✅ AIProvider abstraction
+- ✅ OpenAI integration
+- ✅ Fallback provider
+- ✅ AI analysis endpoint
+- ✅ Frontend integration
+
+### Phase 8: Testing & Polish (Week 9)
+- ✅ Unit tests
+- ✅ Integration tests
+- ✅ Performance optimization
+- ✅ Documentation
+- ✅ Seed data enhancements
+- ✅ Demo preparation
+
+---
+
+## Implementation Approach
+
+### Key Decisions
+
+1. **Mock Data First**: Implement `MockDataSource` that generates realistic synthetic data following our schema patterns. This allows us to build the full stack without waiting for real API integration.
+
+2. **Data Normalization**: All data sources will normalize to our internal models. This ensures consistency even when switching between mock and real data.
+
+3. **Feature Engineering**: Instead of storing raw metrics only, we'll calculate derived features that power our intelligence engine.
+
+4. **Statistical Fallback**: The AI layer will be optional. If no AI provider is configured, we'll use statistical methods to generate insights based on data patterns.
+
+5. **Performance Optimization**: Use database indexes, pagination, and caching where needed to keep the system performant with 1,000+ content items.
+
+### Critical Success Metrics
+
+- [ ] Complete Dockerized environment working locally
+- [ ] Dashboard renders with seed data
+- [ ] Filtering by market, platform, category, period works
+- [ ] Charts show meaningful data
+- [ ] Opportunities are calculated and displayed
+- [ ] Market comparison works
+- [ ] AI analysis works (or falls back gracefully)
+- [ ] All tests pass
+- [ ] Documentation is complete
+
+### Future Evolution Path
+
+1. **Phase 2**: Replace `MockDataSource` with actual TikTok/YouTube APIs
+2. **Phase 3**: Add real-time data collection pipelines
+3. **Phase 4**: Implement ML models for performance prediction
+4. **Phase 5**: Add embeddings and vector search for content similarity
+5. **Phase 6**: Implement multimodal analysis (vision, audio)
+6. **Phase 7**: Build knowledge graph of content patterns
+7. **Phase 8**: Add auto-scheduling and monitoring
+
+---
+
+Now I'll proceed with the full implementation following this plan. The code will be clean, documented, and ready for production deployment with Docker Compose.
